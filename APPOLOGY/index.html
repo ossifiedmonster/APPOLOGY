@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>💖 For My Love | Real Chat & Game</title>
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        /* (Same styles as before, plus chat styling) */
+        * { margin:0; padding:0; box-sizing:border-box; user-select:none; }
+        body {
+            background: linear-gradient(145deg, #ffe6f0 0%, #ffc0d0 100%);
+            font-family: 'Inter', 'Segoe UI', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            position: relative;
+            overflow-x: hidden;
+        }
+        .floating-heart {
+            position: fixed;
+            font-size: 1.2rem;
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.3;
+            animation: floatUp 8s linear infinite;
+            bottom: -20px;
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(0) rotate(0deg); opacity: 0; }
+            20% { opacity: 0.5; }
+            80% { opacity: 0.3; }
+            100% { transform: translateY(-100vh) rotate(20deg); opacity: 0; }
+        }
+        .screen {
+            display: none;
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(2px);
+            border-radius: 48px;
+            box-shadow: 0 30px 50px rgba(255, 77, 109, 0.25);
+            max-width: 500px;
+            width: 100%;
+            padding: 30px 24px 40px;
+            text-align: center;
+            animation: floatIn 0.5s ease;
+            border: 1px solid rgba(255,255,240,0.6);
+            z-index: 2;
+        }
+        .active { display: block; }
+        @keyframes floatIn {
+            0% { opacity: 0; transform: scale(0.95) translateY(20px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .hero-icon { font-size: 80px; display:inline-block; margin-bottom:16px; animation: gentleBeat 1.8s infinite ease; }
+        @keyframes gentleBeat { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+        h2 {
+            font-size: 1.9rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #ff4d6d, #b91c3c);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            margin: 12px 0;
+        }
+        h3 { color: #c9184a; font-weight: 600; font-size: 1.6rem; }
+        p { color: #4a2e36; font-size: 1.1rem; line-height:1.5; margin:20px 0; font-weight:500; }
+
+        /* Chat styles */
+        .chat-container {
+            background: #fef7f9;
+            border-radius: 24px;
+            padding: 16px;
+            max-height: 300px;
+            overflow-y: auto;
+            margin: 15px 0;
+            border: 2px solid #ffb3c1;
+            text-align: left;
+        }
+        .chat-container::-webkit-scrollbar { width: 6px; }
+        .chat-container::-webkit-scrollbar-thumb { background: #ffb3c1; border-radius: 10px; }
+        .chat-message {
+            margin-bottom: 10px;
+            padding: 10px 14px;
+            border-radius: 16px;
+            max-width: 85%;
+            word-wrap: break-word;
+            font-size: 0.95rem;
+        }
+        .chat-message.me {
+            background: #ff4d6d;
+            color: white;
+            margin-right: auto;
+            border-bottom-left-radius: 6px;
+        }
+        .chat-message.her {
+            background: #f1f0f0;
+            color: #1a1a1a;
+            margin-left: auto;
+            border-bottom-right-radius: 6px;
+        }
+        .chat-message .sender {
+            font-size: 0.7rem;
+            font-weight: 700;
+            opacity: 0.7;
+            margin-bottom: 4px;
+            display: block;
+        }
+        .chat-message.me .sender { color: #ffccd5; }
+        .chat-message.her .sender { color: #4a2e36; }
+        .timestamp { font-size: 0.6rem; opacity:0.5; display:block; margin-top:3px; }
+
+        .chat-input-area {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .chat-input-area input {
+            flex: 1;
+            padding: 12px 16px;
+            border-radius: 40px;
+            border: 2px solid #ffb3c1;
+            font-family: inherit;
+            font-size: 0.95rem;
+            background: white;
+            outline: none;
+            transition: 0.2s;
+        }
+        .chat-input-area input:focus {
+            border-color: #ff4d6d;
+            box-shadow: 0 0 0 3px rgba(255,77,109,0.2);
+        }
+        .chat-input-area button {
+            background: #ff4d6d;
+            border: none;
+            padding: 0 20px;
+            border-radius: 40px;
+            color: white;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+        }
+        .chat-input-area button:hover { transform: scale(1.05); background: #d90429; }
+        .chat-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 10px;
+        }
+        .chat-actions button {
+            background: #e9ecef;
+            border: none;
+            padding: 6px 16px;
+            border-radius: 30px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #4a2e36;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .chat-actions button:hover { background: #d4d4d4; }
+
+        .btn-container {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
+        .btn-red {
+            background: #ff4d6d;
+            border: none;
+            padding: 12px 28px;
+            border-radius: 60px;
+            color: white;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: 0.25s ease;
+            box-shadow: 0 5px 10px rgba(255,77,109,0.3);
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .btn-red:hover { transform: translateY(-3px) scale(1.02); background: #d90429; }
+        .btn-outline {
+            background: transparent;
+            border: 2px solid #ff4d6d;
+            color: #ff4d6d;
+            box-shadow: none;
+        }
+        .btn-outline:hover { background: #ff4d6d10; }
+
+        .game-area { margin-top: 10px; }
+        canvas {
+            background: #fef7f9;
+            border-radius: 32px;
+            box-shadow: 0 12px 28px rgba(0,0,0,0.1);
+            display: block;
+            margin: 15px auto;
+            cursor: pointer;
+            width: 100%;
+            height: auto;
+            border: 2px solid #ffb3c1;
+        }
+        .score-badge {
+            background: #ff4d6d;
+            display: inline-block;
+            padding: 6px 20px;
+            border-radius: 40px;
+            color: white;
+            font-weight: bold;
+            font-size: 1.3rem;
+            margin: 10px 0;
+        }
+        .gift-container {
+            display: flex;
+            justify-content: center;
+            gap: 25px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+        .gift-box {
+            background: #fff0e7;
+            width: 90px;
+            padding: 15px 0;
+            border-radius: 28px;
+            font-size: 48px;
+            cursor: pointer;
+            transition: 0.2s ease;
+            box-shadow: 0 10px 15px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        .gift-box:hover { transform: translateY(-8px); background: #ffe2e8; }
+        .locked { filter: grayscale(0.6); opacity:0.5; pointer-events: none; }
+        .opened-gift { background: #ffd966; }
+
+        .modal-message {
+            position: fixed;
+            top:0; left:0; width:100%; height:100%;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(6px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            visibility: hidden;
+            opacity: 0;
+            transition: 0.2s;
+        }
+        .modal-card {
+            background: white;
+            max-width: 300px;
+            width: 80%;
+            padding: 25px;
+            border-radius: 48px;
+            text-align: center;
+            animation: bouncePop 0.3s ease;
+        }
+        @keyframes bouncePop {
+            0% { transform: scale(0.8); opacity:0; }
+            100% { transform: scale(1); opacity:1; }
+        }
+        .restart-game {
+            margin-top: 15px;
+            background: #e9ecef;
+            color: #ff4d6d;
+        }
+        footer { margin-top:20px; font-size:0.7rem; color:#b56576; }
+        .username-select {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin: 20px 0;
+        }
+        .username-select button {
+            padding: 12px 30px;
+            border-radius: 40px;
+            border: 2px solid #ff4d6d;
+            background: transparent;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .username-select button.active {
+            background: #ff4d6d;
+            color: white;
+        }
+        .username-select button:hover { transform: scale(1.05); }
+        @media (max-width:480px) {
+            .screen { padding:20px 18px; }
+            h2 { font-size:1.6rem; }
+            .gift-box { width:70px; font-size:40px; }
+            .chat-input-area { flex-direction: column; }
+            .chat-input-area button { padding:10px; justify-content:center; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="floating-hearts-container"></div>
+
+<!-- SCREEN 1 -->
+<div id="screen1" class="screen active">
+    <div class="hero-icon">😔💔</div>
+    <h2>Kya tum gussa ho?</h2>
+    <div class="btn-container">
+        <button class="btn-red" onclick="nextScreen(2)"><i class="fas fa-frown"></i> Haan</button>
+        <button class="btn-red btn-outline" onclick="nextScreen(2)"><i class="fas fa-smile-wink"></i> Nahi</button>
+    </div>
+    <footer>💕 dil se kaha</footer>
+</div>
+
+<!-- SCREEN 2 -->
+<div id="screen2" class="screen">
+    <div class="hero-icon">🐶🥺💧</div>
+    <p>Mai manta hu mujhse galti ho gayi hai, <br> aage se nahi hoga... <strong>pakka wala promise!</strong> 🤞</p>
+    <div class="btn-container">
+        <button class="btn-red" onclick="nextScreen(3)"><i class="fas fa-handshake"></i> Let's make a peace deal</button>
+    </div>
+</div>
+
+<!-- SCREEN 3 - REAL CHAT (with Username Selection) -->
+<div id="screen3" class="screen">
+    <div class="hero-icon">🕊️💌</div>
+    <h2>Peace Deal Chat</h2>
+    <p style="font-size:0.9rem; margin:5px 0 0 0; opacity:0.7;">
+        <i class="fas fa-comment-dots"></i> Real-time chat with your love
+    </p>
+
+    <!-- Username Selection -->
+    <div class="username-select">
+        <button id="btnMe" class="active" onclick="setUsername('me')">💙 I am Aman</button>
+        <button id="btnHer" onclick="setUsername('her')">💖 I am Her</button>
+    </div>
+
+    <!-- Chat Container -->
+    <div class="chat-container" id="chatContainer">
+        <!-- Messages will be loaded from Firestore -->
+    </div>
+
+    <!-- Chat Input -->
+    <div class="chat-input-area">
+        <input type="text" id="chatInput" placeholder="Type your message..." onkeypress="if(event.key==='Enter') sendMessage()">
+        <button onclick="sendMessage()"><i class="fas fa-paper-plane"></i> Send</button>
+    </div>
+
+    <!-- Chat Actions -->
+    <div class="chat-actions">
+        <button onclick="clearChat()"><i class="fas fa-trash-alt"></i> Clear Chat</button>
+        <button onclick="addDealMessage()"><i class="fas fa-handshake"></i> Deal Suggestion</button>
+    </div>
+
+    <div class="btn-container" style="margin-top:15px;">
+        <button class="btn-red" onclick="startGame()"><i class="fas fa-gamepad"></i> Accept & Play ❤️</button>
+    </div>
+</div>
+
+<!-- SCREEN 4 - GAME -->
+<div id="screen4" class="screen">
+    <div class="game-area">
+        <h3><i class="fas fa-heartbeat"></i> Catch My Hearts!</h3>
+        <p>Tap / Click on falling hearts ❤️ to fill my love meter</p>
+        <div class="score-badge"><span id="score">0</span> / 10</div>
+        <canvas id="game-canvas" width="400" height="280" style="width:100%; height:auto; max-width:400px; aspect-ratio:400/280"></canvas>
+        <div id="win-message" style="display:none;">
+            <h2>✨ You won my heart! ✨</h2>
+            <p>Ab toh maafi accept karo! Surprise gift lo... 🎁</p>
+            <div class="gift-container" id="giftBoxWrapper">
+                <div class="gift-box" data-gift="1">🎁</div>
+                <div class="gift-box" data-gift="2">🎁</div>
+                <div class="gift-box" data-gift="3">🎁</div>
+            </div>
+            <button class="btn-red restart-game" onclick="resetAndReplay()"><i class="fas fa-redo-alt"></i> Play Again</button>
+        </div>
+    </div>
+    <footer>❤️ Catch 10 hearts to unlock gifts</footer>
+</div>
+
+<!-- GIFT MODAL -->
+<div id="giftModal" class="modal-message">
+    <div class="modal-card">
+        <i class="fas fa-gift"></i>
+        <h3 id="modalTitle">🎁 Surprise!</h3>
+        <p id="modalDesc">Something special just for you...</p>
+        <button class="btn-red" onclick="closeModal()" style="margin-top:15px">💖 Love it</button>
+    </div>
+</div>
+
+<script>
+// ============================================================
+// 🔥 FIREBASE CONFIG (REPLACE WITH YOUR OWN)
+// ============================================================
+const firebaseConfig = {
+    apiKey: "AIzaSyBVcKSvP1DQpSrJLUw_hMJBGOoavqAD1YY",
+    authDomain: "apologychat-a5b61.firebaseapp.com",
+    projectId: "apologychat-a5b61",
+    storageBucket: "apologychat-a5b61.firebasestorage.app",
+    messagingSenderId: "912560490148",
+    appId: "1:912560490148:web:c5cd3db1676c11cd310831",
+    measurementId: "G-C06088S21H"
+};
+
+// Initialize Firebase
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+// ============================================================
+// CHAT LOGIC
+// ============================================================
+
+let currentUser = 'me'; // 'me' or 'her'
+let unsubscribe = null;
+
+// Set username
+function setUsername(user) {
+    currentUser = user;
+    document.getElementById('btnMe').classList.toggle('active', user === 'me');
+    document.getElementById('btnHer').classList.toggle('active', user === 'her');
+    // Reload chat to reflect sender styling
+    loadChatMessages();
+}
+
+// Load messages from Firestore in real-time
+function loadChatMessages() {
+    // Unsubscribe previous listener
+    if (unsubscribe) {
+        unsubscribe();
+        unsubscribe = null;
+    }
+    // Query: order by timestamp
+    unsubscribe = db.collection('chat')
+        .orderBy('timestamp', 'asc')
+        .onSnapshot((snapshot) => {
+            const container = document.getElementById('chatContainer');
+            container.innerHTML = '';
+            snapshot.forEach((doc) => {
+                const data = doc.data();
+                const div = document.createElement('div');
+                // Determine message class based on sender (me/her)
+                const senderClass = (data.sender === currentUser) ? 'me' : 'her';
+                div.className = `chat-message ${senderClass}`;
+                const senderName = data.sender === 'me' ? '💙 You' : '💖 Her';
+                div.innerHTML = `
+                    <span class="sender">${senderName}</span>
+                    ${data.text}
+                    <span class="timestamp">${data.timestamp ? data.timestamp.toDate().toLocaleTimeString() : ''}</span>
+                `;
+                container.appendChild(div);
+            });
+            // Scroll to bottom
+            container.scrollTop = container.scrollHeight;
+        }, (error) => {
+            console.error("Firestore error:", error);
+            alert("Error loading messages. Check Firebase config and rules.");
+        });
+}
+
+// Send a message
+function sendMessage() {
+    const input = document.getElementById('chatInput');
+    const text = input.value.trim();
+    if (!text) {
+        alert('Please type something!');
+        return;
+    }
+    // Add to Firestore
+    db.collection('chat').add({
+        sender: currentUser,
+        text: text,
+        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+    }).then(() => {
+        input.value = '';
+    }).catch((err) => {
+        alert('Error sending message: ' + err.message);
+    });
+}
+
+// Clear all messages (admin only, but we allow)
+function clearChat() {
+    if (confirm('Clear all messages? This cannot be undone.')) {
+        // We need to delete all documents. We'll do it in a batch.
+        db.collection('chat').get().then((snapshot) => {
+            const batch = db.batch();
+            snapshot.forEach((doc) => {
+                batch.delete(doc.ref);
+            });
+            return batch.commit();
+        }).then(() => {
+            console.log('Chat cleared.');
+        }).catch((err) => {
+            alert('Error clearing chat: ' + err.message);
+        });
+    }
+}
+
+// Add a deal suggestion
+function addDealMessage() {
+    const suggestions = [
+        "I promise to be more caring. 💕",
+        "I'll never make you feel alone again. 🤗",
+        "Let's spend more quality time together. 🌙",
+        "I will listen to you more carefully. 👂",
+        "No more arguments, only love. ❤️",
+        "I'll surprise you with small gifts. 🎁",
+        "I'll cook your favorite meal. 🍳",
+        "Let's go on a date this weekend. 🎬"
+    ];
+    const msg = suggestions[Math.floor(Math.random() * suggestions.length)];
+    const input = document.getElementById('chatInput');
+    input.value = msg;
+    sendMessage(); // automatically sends
+}
+
+// ============================================================
+// FLOATING HEARTS
+// ============================================================
+function generateFloatingHearts() {
+    const container = document.getElementById('floating-hearts-container');
+    if (!container) return;
+    container.innerHTML = '';
+    for (let i = 0; i < 28; i++) {
+        const heart = document.createElement('div');
+        heart.classList.add('floating-heart');
+        heart.innerHTML = ['❤️', '💖', '💗', '💓', '💕'][Math.floor(Math.random() * 5)];
+        heart.style.left = Math.random() * 100 + '%';
+        heart.style.fontSize = (Math.random() * 18 + 12) + 'px';
+        heart.style.animationDuration = Math.random() * 6 + 5 + 's';
+        heart.style.animationDelay = Math.random() * 12 + 's';
+        container.appendChild(heart);
+    }
+}
+generateFloatingHearts();
+
+// ============================================================
+// SCREEN NAVIGATION
+// ============================================================
+function nextScreen(num) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('screen' + num).classList.add('active');
+    generateFloatingHearts();
+    if (num === 3) {
+        // Load chat messages when entering chat screen
+        loadChatMessages();
+    } else {
+        // Unsubscribe when leaving chat to save bandwidth
+        if (unsubscribe) {
+            unsubscribe();
+            unsubscribe = null;
+        }
+    }
+}
+
+// ============================================================
+// GAME LOGIC (same as before)
+// ============================================================
+let gameInterval = null, animFrame = null, gameActive = false;
+let hearts = [], currentScore = 0;
+let canvas = document.getElementById('game-canvas');
+let ctx = canvas.getContext('2d');
+let winDiv = document.getElementById('win-message');
+let scoreSpan = document.getElementById('score');
+let giftOpened = false;
+const CANVAS_W = 400, CANVAS_H = 280;
+canvas.width = CANVAS_W; canvas.height = CANVAS_H;
+
+function stopGame() { if (gameInterval) clearInterval(gameInterval); if (animFrame) cancelAnimationFrame(animFrame); gameActive = false; }
+function fullReset() {
+    stopGame(); hearts = []; currentScore = 0; scoreSpan.innerText = currentScore;
+    winDiv.style.display = 'none'; canvas.style.display = 'block';
+    if (ctx) ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+    document.querySelectorAll('.gift-box').forEach(box => { box.classList.remove('locked','opened-gift'); box.innerHTML='🎁'; });
+    giftOpened = false;
+    const extra = document.querySelector('.extra-love-note'); if (extra) extra.remove();
+}
+function drawHearts() {
+    if (!ctx) return;
+    ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+    ctx.fillStyle = "#fef7f9"; ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    for (let h of hearts) {
+        ctx.font = `${h.size}px "Segoe UI Emoji", "Apple Color Emoji"`;
+        ctx.fillStyle = "#ff4d6d";
+        ctx.shadowBlur = 6; ctx.shadowColor = "#ff99aa";
+        ctx.fillText("❤️", h.x, h.y);
+    }
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#ffccd5"; ctx.fillRect(0, CANVAS_H - 8, CANVAS_W, 8);
+}
+function updatePositions() {
+    for (let i = 0; i < hearts.length; i++) {
+        hearts[i].y += hearts[i].speed;
+        if (hearts[i].y > CANVAS_H + 40) { hearts.splice(i,1); i--; }
+    }
+}
+function animate() {
+    if (!gameActive) return;
+    updatePositions(); drawHearts();
+    animFrame = requestAnimationFrame(animate);
+}
+function spawnHeart() {
+    if (!gameActive) return;
+    const size = 24 + Math.floor(Math.random() * 12);
+    hearts.push({ x: 20 + Math.random() * (CANVAS_W - 50), y: -20, speed: 1.8 + Math.random() * 3.5, size });
+}
+function handleCatch(e) {
+    if (!gameActive) return;
+    let rect = canvas.getBoundingClientRect();
+    let scaleX = CANVAS_W / rect.width, scaleY = CANVAS_H / rect.height;
+    let clientX, clientY;
+    if (e.touches) { clientX = e.touches[0].clientX; clientY = e.touches[0].clientY; e.preventDefault(); }
+    else { clientX = e.clientX; clientY = e.clientY; }
+    let canvasX = (clientX - rect.left) * scaleX, canvasY = (clientY - rect.top) * scaleY;
+    for (let i = 0; i < hearts.length; i++) {
+        let h = hearts[i];
+        if (canvasX >= h.x-18 && canvasX <= h.x+18 && canvasY >= h.y-18 && canvasY <= h.y+12) {
+            hearts.splice(i,1);
+            currentScore++;
+            scoreSpan.innerText = currentScore;
+            canvas.style.transform = "scale(0.98)";
+            setTimeout(() => { if(canvas) canvas.style.transform = ""; }, 100);
+            if (currentScore >= 10) endGameWin();
+            break;
+        }
+    }
+}
+function endGameWin() {
+    if (!gameActive) return;
+    gameActive = false; stopGame();
+    canvas.style.display = 'none'; winDiv.style.display = 'block';
+    for (let i=0; i<60; i++) {
+        let conf = document.createElement('div');
+        conf.innerHTML = ['❤️','💖','✨','🎉','🌸'][Math.floor(Math.random()*5)];
+        conf.style.position = 'fixed'; conf.style.left = Math.random()*window.innerWidth+'px';
+        conf.style.top = '-30px'; conf.style.fontSize = (Math.random()*20+12)+'px';
+        conf.style.pointerEvents = 'none'; conf.style.zIndex = '999';
+        conf.style.transition = 'all 1.5s ease-out';
+        document.body.appendChild(conf);
+        setTimeout(() => {
+            conf.style.transform = `translateY(${window.innerHeight+100}px) rotate(${Math.random()*100}deg)`;
+            conf.style.opacity = '0';
+        }, 10);
+        setTimeout(() => conf.remove(), 1600);
+    }
+}
+function startGame() {
+    if (gameActive) fullReset(); else fullReset();
+    nextScreen(4);
+    gameActive = true;
+    gameInterval = setInterval(() => {
+        if (gameActive && currentScore < 10) spawnHeart();
+        else if (currentScore >= 10) { if (gameInterval) clearInterval(gameInterval); gameInterval=null; }
+    }, 700);
+    animate();
+    canvas.removeEventListener('mousedown', handleCatch);
+    canvas.removeEventListener('touchstart', handleCatch);
+    canvas.addEventListener('mousedown', handleCatch);
+    canvas.addEventListener('touchstart', handleCatch, { passive: false });
+}
+
+// ============================================================
+// GIFT LOGIC
+// ============================================================
+function openGift(choice) {
+    if (giftOpened) { showModalMessage("🌸 Already Opened", "Ek gift hi chunna tha... par tumne already special gift le liya ❤️", "💝"); return; }
+    let surpriseMsg = "", emoji = "";
+    if (choice === 1) { surpriseMsg = "Cafe date on me! ☕🍰 Tumhari favorite jagah, meri taraf se treat. 🧁"; emoji = "🍕☕"; }
+    else if (choice === 2) { surpriseMsg = "A long drive + ice cream! 🍦🌙 Raat ki sair aur unlimited hugs 🤗"; emoji = "🚗🍦"; }
+    else if (choice === 3) { surpriseMsg = "Special surprise gift box 💎 + handwritten love letter ✍️💌 (I promise)"; emoji = "🎁💌"; }
+    const boxes = document.querySelectorAll('.gift-box');
+    boxes.forEach((box, idx) => {
+        const giftVal = parseInt(box.getAttribute('data-gift'));
+        if (giftVal !== choice) box.classList.add('locked');
+        else { box.classList.add('opened-gift'); box.innerHTML = '💖'; }
+    });
+    giftOpened = true;
+    showModalMessage(`🎀 Special Gift For You! 🎀`, surpriseMsg, emoji);
+    setTimeout(() => {
+        if (!document.querySelector('.extra-love-note')) {
+            const extraDiv = document.createElement('div');
+            extraDiv.className = 'extra-love-note';
+            extraDiv.style.marginTop = '20px';
+            extraDiv.style.padding = '12px';
+            extraDiv.style.background = '#fff0f3';
+            extraDiv.style.borderRadius = '28px';
+            extraDiv.style.fontSize = '0.95rem';
+            extraDiv.innerHTML = '<i class="fas fa-heart" style="color:#ff4d6d"></i> I love you, sorry for everything! 💕 Tum mere liye sabse khaas ho.';
+            document.querySelector('#win-message .gift-container').after(extraDiv);
+        }
+    }, 300);
+}
+function showModalMessage(title, desc, iconEmoji) {
+    const modal = document.getElementById('giftModal');
+    document.getElementById('modalTitle').innerHTML = `${iconEmoji} ${title}`;
+    document.getElementById('modalDesc').innerHTML = desc;
+    modal.style.visibility = 'visible'; modal.style.opacity = '1';
+}
+function closeModal() {
+    const modal = document.getElementById('giftModal');
+    modal.style.visibility = 'hidden'; modal.style.opacity = '0';
+}
+function resetAndReplay() { fullReset(); startGame(); }
+
+// ============================================================
+// EVENT LISTENERS
+// ============================================================
+document.addEventListener('click', (e) => {
+    const giftBox = e.target.closest('.gift-box');
+    if (giftBox && winDiv.style.display === 'block' && !giftBox.classList.contains('locked')) {
+        const giftVal = parseInt(giftBox.getAttribute('data-gift'));
+        if (!isNaN(giftVal)) openGift(giftVal);
+    }
+});
+window.addEventListener('resize', () => { if (gameActive && ctx) drawHearts(); });
+
+// ============================================================
+// INIT
+// ============================================================
+// When page loads, start with chat loaded if on screen 3
+if (document.getElementById('screen3').classList.contains('active')) {
+    loadChatMessages();
+}
+drawHearts();
+console.log("❤️ Real-time chat & game ready!");
+</script>
+<script>
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('/service-worker.js')
+                .then(registration => {
+                    console.log('✅ Service Worker registered successfully!', registration);
+                })
+                .catch(error => {
+                    console.log('❌ Service Worker registration failed:', error);
+                });
+        });
+    }
+</script>
+</body>
+</html>
